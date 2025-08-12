@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TWCA 數位內容來源驗證服務 - 互動 Demo (僅作為參考使用)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f1f5f9; }
+        
+        /* Demo Specific Styles */
+        .demo-section { background-color: white; border-radius: 0.75rem; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 700; transition: all 0.2s; }
+        .btn-primary { background-color: #2563eb; color: white; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .file-upload-label { border: 2px dashed #9ca3af; padding: 2rem; text-align: center; cursor: pointer; border-radius: 0.5rem; }
+        .file-upload-label:hover { border-color: #2563eb; background-color: #eff6ff; }
+        
+        /* Fullscreen Verification Page Styles */
+        .verification-page { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow-y: auto; background-color: #f1f5f9; animation: fadeIn 0.3s; }
+        .verification-content { background-color: #ffffff; max-width: 800px; margin: 2rem auto; padding: 2rem; border-radius: 0.75rem; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
+        .signature-box { font-family: 'Courier New', Courier, monospace; background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1rem; border-radius: 0.5rem; font-size: 0.8rem; word-break: break-all; line-height: 1.5; }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+
+        /* Realistic Mobile Phone Frame Styles */
+        .mobile-frame {
+            position: relative;
+            width: 340px;
+            height: 680px;
+            margin: 0 auto;
+            border: 12px solid #1f2937;
+            border-radius: 2.5rem; /* 40px */
+            background-color: #1f2937;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+        }
+        .mobile-frame::before {
+            content: '';
+            position: absolute;
+            top: 0px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150px;
+            height: 24px;
+            background-color: #1f2937;
+            border-bottom-left-radius: 1rem;
+            border-bottom-right-radius: 1rem;
+            z-index: 2;
+        }
+        .mobile-screen-demo {
+            width: 100%;
+            height: 100%;
+            background-color: #8099b8; /* LINE-like background */
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border-radius: 1.5rem;
+        }
+        .line-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            background-color: #37474f;
+            color: white;
+            flex-shrink: 0;
+        }
+        .chat-content {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1rem 0.5rem;
+            display: flex;
+            flex-direction: column;
+        }
+        .chat-bubble { max-width: 75%; padding: 0.5rem 0.75rem; border-radius: 0.75rem; margin-bottom: 0.5rem; word-wrap: break-word; }
+        .chat-bubble.sender { background-color: #8de041; align-self: flex-end; }
+        .chat-bubble.receiver { background-color: #ffffff; align-self: flex-start; }
+        .chat-image-container { padding: 0.25rem; border-radius: 0.75rem; max-width: 80%; align-self: flex-start; }
+        .chat-image-container.sender { align-self: flex-end; }
+        .chat-image-container img, .video-thumbnail-container img { border-radius: 0.5rem; display: block; }
+        
+        /* Bot Response Styles */
+        .bot-response-container { display: flex; align-items: flex-end; margin-top: 0.5rem; max-width: 90%; }
+        .bot-avatar { width: 32px; height: 32px; border-radius: 50%; background-color: #1e3a8a; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 0.5rem; flex-shrink: 0; }
+        .bot-card { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem; width: 100%; }
+        .bot-card-header { display: flex; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; margin-bottom: 0.5rem; }
+        .bot-card-title { font-weight: bold; color: #1e3a8a; }
+        .bot-card-body { display: flex; gap: 0.75rem; }
+        .bot-card-thumbnail { width: 60px; height: 60px; object-fit: cover; border-radius: 0.25rem; flex-shrink: 0; }
+        .bot-card-text .result.success { font-weight: bold; color: #16a34a; }
+        .bot-card-text .result.failure { font-weight: bold; color: #dc2626; }
+        .bot-card-text .meta { font-size: 0.875rem; color: #475569; }
+
+        /* Video Demo Styles */
+        .video-thumbnail-container {
+            position: relative;
+            cursor: pointer;
+            background-color: #000;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        .video-thumbnail-container img {
+            opacity: 0.7;
+        }
+        .play-icon-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4rem;
+            color: rgba(255, 255, 255, 0.8);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800">TWCA 數位內容來源驗證服務</h1>
+            <p class="text-slate-500 mt-2">互動式操作展示 (內容僅作為示意參考，非實際最終畫面)</p>
+        </header>
+
+        <main>
+            <section id="publisher-demo" class="demo-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-1">3.1 發布單位操作流程</h2>
+                <p class="text-slate-500 mb-6">模擬發布單位上傳文宣，並由系統自動產生已驗證成品的過程。</p>
+                <div class="p-4 bg-blue-50 border border-blue-200 rounded-lg mb-6"><p class="font-semibold text-blue-800">您好，交通部公路局，您已登入。</p></div>
+                <div class="mb-4">
+                    <h3 class="font-bold text-lg">步驟一：上傳原始文宣 (僅支援圖片)</h3>
+                    <div id="image-preview-container" class="hidden my-4 text-center"><img id="image-preview" src="#" alt="Image Preview" class="max-w-xs mx-auto rounded-lg shadow-md"/><p id="image-filename" class="text-sm text-slate-500 mt-2"></p></div>
+                    <label for="file-upload" class="file-upload-label block"><span id="upload-text">點擊此處選擇圖片</span></label>
+                    <input id="file-upload" type="file" class="hidden" accept="image/*">
+                </div>
+                <div class="mb-6">
+                    <label for="metadata-input" class="block font-bold text-lg mb-2">步驟二：輸入文宣主題 (選填)</label>
+                    <input type="text" id="metadata-input" class="w-full p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="例如：2025春節國道交通疏導">
+                </div>
+                <div class="text-center"><button id="process-btn" class="btn btn-primary" disabled>產生已驗證文宣</button></div>
+                <div id="result-section" class="hidden mt-8">
+                    <h3 class="font-bold text-lg mb-2">步驟三：下載已驗證成品</h3>
+                    <div id="loading-spinner" class="text-center p-4"><svg class="animate-spin h-8 w-8 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><p class="mt-2 text-slate-600">系統處理中...</p></div>
+                    <div id="result-content" class="hidden">
+                         <div class="bg-green-50 border border-green-200 p-4 rounded-lg text-green-800 font-semibold mb-4">✓ 處理完成！</div>
+                        <div id="final-image-container" class="relative max-w-md mx-auto border rounded-lg shadow-lg"><img id="final-image" src="#" alt="Final Image"><div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center cursor-pointer" onclick="showVerificationPage('success', 'image')"><img src="https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=https://vfy.tw/demo123" alt="QR Code" class="mx-auto"><p class="text-[10px] font-mono font-bold mt-0.5 text-slate-800">vfy.tw/demo123</p></div></div>
+                    </div>
+                </div>
+            </section>
+            <section id="citizen-demo" class="demo-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-1">3.2 圖片驗證流程</h2>
+                <p class="text-slate-500 mb-6">模擬民眾在不同情境下，驗證圖片來源的過程。</p>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境一：電腦社群貼文</h3>
+                        <div class="max-w-md mx-auto bg-white rounded-xl shadow-md overflow-hidden border">
+                            <div class="p-4"><div class="flex items-center"><img class="h-10 w-10 rounded-full" src="https://www.thb.gov.tw/sites/ch/images/logo.png?1668132924" alt="Org Logo"><div class="ml-3"><p class="text-sm font-semibold text-gray-900">交通部公路局</p><p class="text-xs text-gray-500">2025年7月2日</p></div></div><p class="mt-4 text-gray-700">春節返鄉注意！國道交通管制措施看這邊...</p></div>
+                            <div class="relative h-64 bg-slate-200">
+                                <img id="social-post-image" class="w-full h-full object-cover" src="https://placehold.co/600x400/1e40af/ffffff?text=國道交通管制示意圖" alt="Social Media Image">
+                                <div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center cursor-pointer" onclick="showVerificationPage('success', 'image')"><img src="https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=https://vfy.tw/demo123" alt="QR Code" class="mx-auto"><p class="text-[10px] font-mono font-bold mt-0.5 text-slate-800">vfy.tw/demo123</p></div>
+                            </div>
+                            <div class="p-4 text-sm text-gray-600"><p>❤ 1.2k Likes &nbsp;&nbsp; 💬 48 Comments</p></div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境二：手機聊天室(成功)</h3>
+                        <div class="mobile-frame">
+                            <div class="mobile-screen-demo">
+                                <div class="line-header"><i class="fas fa-chevron-left"></i><span class="font-bold">社區公告群 (58)</span><div class="space-x-4"><i class="fas fa-search"></i><i class="fas fa-bars"></i></div></div>
+                                <div id="chat-content-image-success" class="chat-content">
+                                    <div class="chat-bubble receiver">哈囉，你看到公路局發的公告了嗎？</div>
+                                    <div class="chat-bubble sender">還沒耶，是什麼？</div>
+                                    <div class="chat-bubble receiver">是春節交通管制的資訊，我傳給你。</div>
+                                    <div class="chat-image-container receiver"><div class="relative"><img id="mobile-demo-image" src="https://placehold.co/400x500/1e40af/ffffff?text=國道交通管制示意圖" alt="Mobile Demo Image"><div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center cursor-pointer" onclick="showVerificationPage('success', 'image')"><img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=https://vfy.tw/demo123" alt="QR Code" class="mx-auto"><p class="text-[9px] font-mono font-bold mt-0.5 text-slate-800">vfy.tw/demo123</p></div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境三：手機聊天室(失敗)</h3>
+                        <div class="mobile-frame">
+                            <div class="mobile-screen-demo">
+                                <div class="line-header"><i class="fas fa-chevron-left"></i><span class="font-bold">投資獲利分享群 (123)</span><div class="space-x-4"><i class="fas fa-search"></i><i class="fas fa-bars"></i></div></div>
+                                <div id="chat-content-image-failure" class="chat-content">
+                                    <div class="chat-bubble receiver">老師，這個好康是真的嗎？</div>
+                                    <div class="chat-bubble sender">當然，老師帶你飛！</div>
+                                    <div class="chat-image-container sender">
+                                        <div class="relative">
+                                            <img id="failed-demo-image" src="https://placehold.co/400x500/cccccc/ffffff?text=偽冒內容範例" alt="Failed Demo Image">
+                                            <div id="fake-overlay" class="hidden absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center text-white text-5xl font-bold tracking-widest" style="text-shadow: 2px 2px 4px #000;">FAKE</div>
+                                            <div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center cursor-pointer" onclick="showVerificationPage('failure', 'image')"><img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=http://fake-vfy.tw/phishing" alt="Fake QR Code" class="mx-auto"><p class="text-[9px] font-mono font-bold mt-0.5 text-slate-800">vfy-tw.com/scam</p></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section id="video-demo" class="demo-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-1">3.3 影片驗證流程</h2>
+                <p class="text-slate-500 mb-6">模擬民眾在不同情境下，驗證影片來源的過程。</p>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境一：電腦影音平台</h3>
+                        <div class="max-w-md mx-auto bg-white rounded-lg shadow-md overflow-hidden border">
+                            <div class="relative video-thumbnail-container h-64" onclick="showVerificationPage('success', 'video')">
+                                <img id="video-post-image" class="w-full h-full object-cover" src="https://placehold.co/600x400/1e40af/ffffff?text=國道交通管制示意圖" alt="Video Thumbnail">
+                                <i class="far fa-play-circle play-icon-overlay"></i>
+                                <div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center"><img src="https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=https://vfy.tw/demo123" alt="QR Code" class="mx-auto"><p class="text-[10px] font-mono font-bold mt-0.5 text-slate-800">vfy.tw/demo123</p></div>
+                            </div>
+                            <div class="p-4">
+                                <p class="font-bold text-lg">【官方】2025年最新交通安全宣導</p>
+                                <p class="text-sm text-gray-500 mt-1">交通部公路局 • 觀看次數：15萬次</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境二：手機訊息影片(成功)</h3>
+                        <div class="mobile-frame">
+                            <div class="mobile-screen-demo">
+                                <div class="line-header"><i class="fas fa-chevron-left"></i><span class="font-bold">里民大小事 (88)</span><div class="space-x-4"><i class="fas fa-search"></i><i class="fas fa-bars"></i></div></div>
+                                <div id="chat-content-video-success" class="chat-content">
+                                    <div class="chat-bubble receiver">里長剛傳的影片，大家看一下喔！</div>
+                                    <div class="chat-image-container receiver">
+                                        <div class="relative video-thumbnail-container" onclick="showVerificationPage('success', 'video')">
+                                            <img id="mobile-video-demo-image" class="w-full h-full object-cover" src="https://placehold.co/400x225/1e40af/ffffff?text=官方宣導影片" alt="Mobile Video Thumbnail">
+                                            <i class="far fa-play-circle play-icon-overlay" style="font-size: 3rem;"></i>
+                                            <div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center"><img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=https://vfy.tw/demo123" alt="QR Code" class="mx-auto"><p class="text-[9px] font-mono font-bold mt-0.5 text-slate-800">vfy.tw/demo123</p></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg mb-4 text-center">情境三：手機訊息影片(失敗)</h3>
+                        <div class="mobile-frame">
+                            <div class="mobile-screen-demo">
+                                <div class="line-header"><i class="fas fa-chevron-left"></i><span class="font-bold">股票致富交流會 (210)</span><div class="space-x-4"><i class="fas fa-search"></i><i class="fas fa-bars"></i></div></div>
+                                <div id="chat-content-video-failure" class="chat-content">
+                                    <div class="chat-bubble sender">獨家！內部消息影片，刪前速看！</div>
+                                    <div class="chat-image-container sender">
+                                        <div class="relative video-thumbnail-container" onclick="showVerificationPage('failure', 'video')">
+                                            <img id="failed-video-demo-image" class="w-full h-full object-cover" src="https://placehold.co/400x225/7f1d1d/ffffff?text=股市財富密碼" alt="Fake Video Thumbnail" style="filter: saturate(0.5);">
+                                            <i class="far fa-play-circle play-icon-overlay" style="font-size: 3rem;"></i>
+                                            <div class="absolute bottom-1.5 right-1.5 bg-white/80 backdrop-blur-sm p-1 rounded text-center"><img src="https://api.qrserver.com/v1/create-qr-code/?size=50x50&data=http://fake-vfy.tw/phishing" alt="Fake QR Code" class="mx-auto"><p class="text-[9px] font-mono font-bold mt-0.5 text-slate-800">vfy-tw.com/scam</p></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <div id="verificationPage" class="verification-page">
+        <div class="verification-content">
+            <div id="verification-success-header" class="flex justify-between items-center mb-6 border-b pb-4">
+                <h2 class="text-2xl font-bold text-slate-800"><i class="fas fa-check-circle text-green-500 mr-2"></i>TWCA 官方驗證結果</h2>
+                <button onclick="closeVerificationPage()" class="text-gray-400 hover:text-gray-800 text-3xl">&times;</button>
+            </div>
+            <div id="verification-failure-header" class="flex justify-between items-center mb-6 border-b pb-4">
+                <h2 class="text-2xl font-bold text-slate-800"><i class="fas fa-times-circle text-red-500 mr-2"></i>TWCA 官方驗證結果</h2>
+                <button onclick="closeVerificationPage()" class="text-gray-400 hover:text-gray-800 text-3xl">&times;</button>
+            </div>
+            <div id="verification-success-body">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="font-semibold text-lg mb-2">原始內容預覽</h3>
+                        <div id="verification-thumbnail-container" class="relative">
+                            <img id="verification-thumbnail" src="#" alt="Original Thumbnail" class="border rounded-md w-full shadow-md">
+                            <i id="verification-play-icon" class="far fa-play-circle play-icon-overlay hidden"></i>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div><p class="text-sm text-gray-500">原始發布單位</p><p class="font-semibold text-lg">交通部公路局 (經TWCA核實)</p></div>
+                        <div><p class="text-sm text-gray-500">文宣主題 (Metadata)</p><p id="verification-metadata" class="font-semibold text-lg"></p></div>
+                        <div><p class="text-sm text-gray-500">原始發布時間</p><p id="verification-timestamp" class="font-semibold text-lg"></p></div>
+                    </div>
+                </div>
+                <div class="mt-8" id="signature-details">
+                    <h3 class="font-semibold text-lg mb-2">數位簽章資訊</h3>
+                    <div class="signature-box">
+                        <p><strong>簽署者:</strong> CN=交通部公路局, O=交通部, C=TW</p>
+                        <p><strong>簽發者:</strong> CN=TWCA EV SSL CA, O=TAIWAN-CA Inc., C=TW</p>
+                        <p><strong>雜湊演算法:</strong> SHA-256</p>
+                        <p><strong>雜湊值 (檔案指紋):</strong><br><span id="verification-hash"></span></p>
+                    </div>
+                </div>
+            </div>
+            <div id="verification-failure-body" class="text-center p-8">
+                <i class="fas fa-exclamation-triangle text-5xl text-red-500 mb-4"></i>
+                <h3 class="text-2xl font-bold text-red-700">驗證失敗</h3>
+                <p class="text-slate-600 mt-2">無法驗證此內容的來源與完整性。<br>此內容可能已被竄改，或來自非官方的未知來源，請謹慎對待。</p>
+            </div>
+            <button onclick="closeVerificationPage()" class="w-full mt-8 btn btn-primary">關閉驗證頁面</button>
+        </div>
+    </div>
+
+<script>
+    const fileUpload = document.getElementById('file-upload');
+    const processBtn = document.getElementById('process-btn');
+    const imagePreview = document.getElementById('image-preview');
+    const finalImage = document.getElementById('final-image');
+    const socialPostImage = document.getElementById('social-post-image');
+    const mobileDemoImage = document.getElementById('mobile-demo-image');
+    const failedDemoImage = document.getElementById('failed-demo-image');
+    const fakeOverlay = document.getElementById('fake-overlay');
+    const chatContentImageSuccess = document.getElementById('chat-content-image-success');
+    const chatContentImageFailure = document.getElementById('chat-content-image-failure');
+    const videoPostImage = document.getElementById('video-post-image');
+    const mobileVideoDemoImage = document.getElementById('mobile-video-demo-image');
+    const failedVideoDemoImage = document.getElementById('failed-video-demo-image');
+    const chatContentVideoSuccess = document.getElementById('chat-content-video-success');
+    const chatContentVideoFailure = document.getElementById('chat-content-video-failure');
+
+    let originalImageSrc = "https://placehold.co/600x400/1e40af/ffffff?text=國道交通管制示意圖";
+
+    if(fileUpload){
+        fileUpload.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    originalImageSrc = e.target.result;
+                    imagePreview.src = originalImageSrc;
+                    document.getElementById('image-preview-container').classList.remove('hidden');
+                    document.getElementById('image-filename').textContent = file.name;
+                    document.getElementById('upload-text').textContent = "已選擇檔案，可點此更換";
+                    processBtn.disabled = false;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+
+    if(processBtn){
+        processBtn.addEventListener('click', function() {
+            const resultSection = document.getElementById('result-section');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const resultContent = document.getElementById('result-content');
+            resultSection.classList.remove('hidden');
+            loadingSpinner.style.display = 'block';
+            resultContent.classList.add('hidden');
+            
+            document.querySelectorAll('.bot-response-container').forEach(el => el.remove());
+
+            setTimeout(() => {
+                loadingSpinner.style.display = 'none';
+                finalImage.src = originalImageSrc;
+                socialPostImage.src = originalImageSrc;
+                mobileDemoImage.src = originalImageSrc;
+                failedDemoImage.src = originalImageSrc;
+                failedDemoImage.style.filter = 'grayscale(1)';
+                fakeOverlay.classList.remove('hidden');
+                
+                videoPostImage.src = originalImageSrc;
+                mobileVideoDemoImage.src = originalImageSrc;
+                failedVideoDemoImage.src = originalImageSrc;
+
+                resultContent.classList.remove('hidden');
+                const metadataValue = document.getElementById('metadata-input').value || '無';
+
+                setTimeout(() => {
+                    const botSuccessHTML = `<div class="bot-response-container"><div class="bot-avatar">BOT</div><div class="bot-card"><div class="bot-card-header"><span class="bot-card-title">TWCA 驗證機器人</span></div><div class="bot-card-body"><img src="${originalImageSrc}" class="bot-card-thumbnail"><div class="bot-card-text"><p class="result success">✓ 內容驗證通過</p><p class="meta">主題：${metadataValue}</p><a href="#" onclick="event.preventDefault(); showVerificationPage('success', 'image');" class="text-blue-600 text-sm hover:underline">查看詳細資訊</a></div></div></div></div>`;
+                    chatContentImageSuccess.insertAdjacentHTML('beforeend', botSuccessHTML);
+                    chatContentImageSuccess.scrollTop = chatContentImageSuccess.scrollHeight;
+                }, 1000);
+
+                setTimeout(() => {
+                     const botFailureHTML = `<div class="bot-response-container"><div class="bot-avatar">BOT</div><div class="bot-card"><div class="bot-card-header"><span class="bot-card-title">TWCA 驗證機器人</span></div><div class="bot-card-body"><div class="relative"><img src="${originalImageSrc}" class="bot-card-thumbnail" style="filter: grayscale(1);"><div class="absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center text-white text-xs font-bold">FAKE</div></div><div class="bot-card-text"><p class="result failure">✗ 內容驗證失敗</p><p class="meta">注意：此內容可能已遭竄改。</p><a href="#" onclick="event.preventDefault(); showVerificationPage('failure', 'image');" class="text-blue-600 text-sm hover:underline">查看詳細資訊</a></div></div></div></div>`;
+                    chatContentImageFailure.insertAdjacentHTML('beforeend', botFailureHTML);
+                    chatContentImageFailure.scrollTop = chatContentImageFailure.scrollHeight;
+                }, 1500);
+
+                setTimeout(() => {
+                    const botVideoSuccessHTML = `<div class="bot-response-container"><div class="bot-avatar">BOT</div><div class="bot-card"><div class="bot-card-header"><span class="bot-card-title">TWCA 驗證機器人</span></div><div class="bot-card-body"><div class="relative bot-card-thumbnail"><img src="${originalImageSrc}" class="w-full h-full object-cover"><i class="far fa-play-circle absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-2xl"></i></div><div class="bot-card-text"><p class="result success">✓ 內容驗證通過</p><p class="meta">主題：${metadataValue}</p><a href="#" onclick="event.preventDefault(); showVerificationPage('success', 'video');" class="text-blue-600 text-sm hover:underline">查看詳細資訊</a></div></div></div></div>`;
+                    chatContentVideoSuccess.insertAdjacentHTML('beforeend', botVideoSuccessHTML);
+                    chatContentVideoSuccess.scrollTop = chatContentVideoSuccess.scrollHeight;
+                }, 1200);
+
+                setTimeout(() => {
+                     const botVideoFailureHTML = `<div class="bot-response-container"><div class="bot-avatar">BOT</div><div class="bot-card"><div class="bot-card-header"><span class="bot-card-title">TWCA 驗證機器人</span></div><div class="bot-card-body"><div class="relative bot-card-thumbnail"><img src="${originalImageSrc}" class="w-full h-full object-cover" style="filter: saturate(0.5);"><i class="far fa-play-circle absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-2xl"></i></div><div class="bot-card-text"><p class="result failure">✗ 內容驗證失敗</p><p class="meta">注意：此內容可能已遭竄改。</p><a href="#" onclick="event.preventDefault(); showVerificationPage('failure', 'video');" class="text-blue-600 text-sm hover:underline">查看詳細資訊</a></div></div></div></div>`;
+                    chatContentVideoFailure.insertAdjacentHTML('beforeend', botVideoFailureHTML);
+                    chatContentVideoFailure.scrollTop = chatContentVideoFailure.scrollHeight;
+                }, 1700);
+
+
+            }, 2000);
+        });
+    }
+    
+    const verificationPage = document.getElementById('verificationPage');
+    function showVerificationPage(status = 'success', type = 'image') {
+        const successHeader = document.getElementById('verification-success-header');
+        const failureHeader = document.getElementById('verification-failure-header');
+        const successBody = document.getElementById('verification-success-body');
+        const failureBody = document.getElementById('verification-failure-body');
+        const playIcon = document.getElementById('verification-play-icon');
+
+        if (status === 'success') {
+            successHeader.style.display = 'flex';
+            failureHeader.style.display = 'none';
+            successBody.style.display = 'block';
+            failureBody.style.display = 'none';
+
+            const metadataInput = document.getElementById('metadata-input');
+            const verificationThumbnail = document.getElementById('verification-thumbnail');
+            const verificationMetadata = document.getElementById('verification-metadata');
+            const verificationTimestamp = document.getElementById('verification-timestamp');
+            const verificationHash = document.getElementById('verification-hash');
+            
+            const now = new Date();
+            verificationTimestamp.textContent = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            verificationMetadata.textContent = metadataInput.value || '無';
+            
+            verificationThumbnail.src = originalImageSrc;
+            if (type === 'video') {
+                playIcon.classList.remove('hidden');
+            } else {
+                playIcon.classList.add('hidden');
+            }
+            
+            verificationHash.textContent = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'.substring(0, 64);
+        } else {
+            successHeader.style.display = 'none';
+            failureHeader.style.display = 'flex';
+            successBody.style.display = 'none';
+            failureBody.style.display = 'block';
+        }
+
+        if(verificationPage) verificationPage.style.display = "block";
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeVerificationPage() {
+        if(verificationPage) verificationPage.style.display = "none";
+        document.body.style.overflow = 'auto';
+    }
+</script>
+
+</body>
+</html>
